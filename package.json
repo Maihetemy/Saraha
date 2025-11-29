@@ -1,0 +1,19 @@
+{
+  "name": "saraha",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start:dev" : "node --watch index.js",
+    "start:prod" : "node index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type" : "module",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.1.0",
+    "mongoose": "^9.0.0"
+  }
+}

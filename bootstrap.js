@@ -1,0 +1,35 @@
+import authRouter from './src/modules/auth/auth.controller.js';
+import userRouter from './src/modules/user/user.controller.js';
+import messageRouter from './src/modules/message/message.controller.js';
+import connectDB from './src/connection.js';
+
+
+
+
+
+
+const startApp = (app, express) => {
+    const port = 3000;
+    app.use(express.json());
+    connectDB()
+
+    app.use('/auth', authRouter);
+    app.use('/user', userRouter);
+    app.use('/message', messageRouter);
+
+    app.use((err, req, res, next) => {
+        res.status(err.cause || 500).json({
+            errMsg: err.message,
+            status: err.cause || 500,
+            stack: err.stack
+        })
+    })
+
+    app.listen(port, () => {
+        console.log(`Server started on => http://localhost:${port}`);
+
+    })
+}
+
+
+export default startApp;
