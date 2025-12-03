@@ -4,12 +4,8 @@ import messageRouter from './src/modules/message/message.controller.js';
 import connectDB from './src/connection.js';
 
 
-
-
-
-
 const startApp = (app, express) => {
-    const port = 3000;
+    const port = process.env.PORT;
     app.use(express.json());
     connectDB()
 
