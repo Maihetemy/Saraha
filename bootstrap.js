@@ -10,8 +10,8 @@ const startApp = (app, express) => {
     connectDB()
 
     app.use('/auth', authRouter);
-    app.use('/user', userRouter);
-    app.use('/message', messageRouter);
+    app.use('/users', userRouter);
+    app.use('/messages', messageRouter);
 
     app.use((err, req, res, next) => {
         res.status(err.cause || 500).json({

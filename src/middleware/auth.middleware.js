@@ -1,0 +1,59 @@
+import jwt from 'jsonwebtoken';
+import * as DBServices from "../DBServices.js";
+import userModel from '../DB/models/user.model.js';
+
+export const tokenTypes = {
+    access: "access",
+    refresh: "refresh"
+}
+Object.freeze(tokenTypes);
+
+export const bearerKey = "Maioya";
+Object.freeze(bearerKey)
+
+export const decodeToken = async ({ authorization, tokenType = tokenTypes.access, next }) => {
+    try {
+
+        if (!authorization) {
+            return next(new Error('Please send token!', { cause: 404 }));
+        }
+        if (!authorization.startsWith(bearerKey + ' ')) {
+            return next(new Error('Invalid bearer key!', { cause: 404 }));
+        }
+        const token = authorization.split(' ')[1];
+
+        let signature = "";
+        switch (tokenType) {
+            case tokenTypes.access:
+                signature = process.env.ACTIVE_SIGNATURE;
+                break;
+            case tokenTypes.refresh:
+                signature = process.env.REFRESH_SIGNATURE;
+                break;
+            default:
+                break;
+        }
+
+        const payload = jwt.verify(token, signature);
+
+        const user = await DBServices.findById(userModel, payload._id);
+        if (!user) {
+            next(new Error("User not found", { cause: 404 }));
+            return null;
+        }
+        return payload;
+    } catch (error) {
+        return next(new Error(error.message, { cause: 400 }));
+    }
+
+
+}
+export const authMiddleware = () => {
+    return async (req, res, next) => {
+        const { authorization } = req.headers;
+        const userPayload = await decodeToken({ authorization, next });
+        if (!userPayload) return;
+        req.user = userPayload;
+        next();
+    };
+}
