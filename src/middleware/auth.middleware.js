@@ -8,8 +8,8 @@ export const tokenTypes = {
 }
 Object.freeze(tokenTypes);
 
-export const bearerKey = "Maioya";
-Object.freeze(bearerKey)
+// export const bearerKey = "Maioya";
+// Object.freeze(bearerKey)
 
 export const decodeToken = async ({ authorization, tokenType = tokenTypes.access, next }) => {
     try {
@@ -17,7 +17,7 @@ export const decodeToken = async ({ authorization, tokenType = tokenTypes.access
         if (!authorization) {
             return next(new Error('Please send token!', { cause: 404 }));
         }
-        if (!authorization.startsWith(bearerKey + ' ')) {
+        if (!authorization.startsWith(process.env.BEARER_KEY + ' ')) {
             return next(new Error('Invalid bearer key!', { cause: 404 }));
         }
         const token = authorization.split(' ')[1];
@@ -41,7 +41,7 @@ export const decodeToken = async ({ authorization, tokenType = tokenTypes.access
             next(new Error("User not found", { cause: 404 }));
             return null;
         }
-        return payload;
+        return user;
     } catch (error) {
         return next(new Error(error.message, { cause: 400 }));
     }

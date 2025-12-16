@@ -1,16 +1,19 @@
-import { Schema, model, mongoose } from 'mongoose';
+import { Schema, model } from 'mongoose';
+import bcrypt from "bcrypt";
+
 
 export const Roles = {
-    admin : "admin",
+    admin: "admin",
     user: "user"
 };
 Object.freeze(Roles);
+
 export const Genders = {
-    male : "male",
+    male: "male",
     female: "female"
 };
-
 Object.freeze(Genders);
+
 const schema = new Schema({
     name: {
         type: String,
@@ -36,15 +39,48 @@ const schema = new Schema({
         default: Roles.user,
         enum: Object.values(Roles)
     },
-    gender:{
+    gender: {
         type: String,
-        default: Object.values(Genders)
+        enum: Object.values(Genders),
+        default: Genders.male
     },
-    phone:{
+    phone: {
         type: String,
         required: true
     }
-}, { timestamps: true });
+}, {
+    timestamps: true,
+    toJSON:
+    {
+        getters: true,
+        virtuals: true
+    },
+    toObject: {
+        getters: true,
+        virtuals: true
+
+    },
+    virtuals: {
+        userData: {
+            get() {
+                return `User name is ${this.name} and email is ${this.email}`;
+            }
+        }
+    },
+    methods: {
+        async comparePassword(plainPassword) {
+            return await bcrypt.compare(plainPassword, this.password);
+        }
+    }
+});
+
+// Pre-save hook to hash password
+schema.pre('save', async function (next) {
+    if (this.isModified('password')) {
+        this.password = await bcrypt.hash(this.password, 10); // Salt rounds = 10
+    }
+    next();
+});
 
 const userModel = model('users', schema);
 export default userModel;
