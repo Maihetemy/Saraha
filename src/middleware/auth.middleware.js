@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import * as DBServices from "../DBServices.js";
-import userModel from '../DB/models/user.model.js';
+import userModel, { Roles } from '../DB/models/user.model.js';
 
 export const tokenTypes = {
     access: "access",
@@ -17,23 +17,43 @@ export const decodeToken = async ({ authorization, tokenType = tokenTypes.access
         if (!authorization) {
             return next(new Error('Please send token!', { cause: 404 }));
         }
-        if (!authorization.startsWith(process.env.BEARER_KEY + ' ')) {
-            return next(new Error('Invalid bearer key!', { cause: 404 }));
-        }
-        const token = authorization.split(' ')[1];
+        console.log(authorization);
 
-        let signature = "";
-        switch (tokenType) {
-            case tokenTypes.access:
-                signature = process.env.ACTIVE_SIGNATURE;
+        // if (!authorization.startsWith(process.env.BEARER_KEY + ' ')) {
+        // return next(new Error('Invalid bearer key!', { cause: 404 }));
+        // }
+        const [bearer, token] = authorization.split(' ');
+        console.log(bearer, token);
+
+        if (!bearer || !token) {
+            return next(new Error('Invalid authorization header format!', { cause: 404 }));
+        }
+        let activeSignature = "";
+        let refreshSignature = "";
+        switch (bearer) {
+            case Roles.admin:
+                activeSignature = process.env.ADMIN_ACTIVE_SIGNATURE;
+                refreshSignature = process.env.ADMIN_REFRESH_SIGNATURE;
                 break;
-            case tokenTypes.refresh:
-                signature = process.env.REFRESH_SIGNATURE;
+            case Roles.user:
+                activeSignature = process.env.USER_ACTIVE_SIGNATURE;
+                refreshSignature = process.env.USER_REFRESH_SIGNATURE;
                 break;
             default:
-                break;
+                return next(new Error('Invalid bearer key!', { cause: 404 }));
         }
-
+        // let signature = "";
+        // switch (tokenType) {
+        //     case tokenTypes.access:
+        //         signature = process.env.ACTIVE_SIGNATURE;
+        //         break;
+        //     case tokenTypes.refresh:
+        //         signature = process.env.REFRESH_SIGNATURE;
+        //         break;
+        //     default:
+        //         break;
+        // }
+        const signature = tokenType === tokenTypes.access ? activeSignature : refreshSignature;
         const payload = jwt.verify(token, signature);
 
         const user = await DBServices.findById(userModel, payload._id);
@@ -54,6 +74,14 @@ export const authMiddleware = () => {
         const userPayload = await decodeToken({ authorization, next });
         if (!userPayload) return;
         req.user = userPayload;
+        next();
+    };
+}
+export const allowTo = (...roles) => {
+    return (req, res, next) => {
+        if (!roles.includes(req.user.role)) {
+            return next(new Error("You are not allowed to access this route", { cause: 403 }));
+        }
         next();
     };
 }
