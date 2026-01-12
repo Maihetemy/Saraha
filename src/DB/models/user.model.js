@@ -39,6 +39,10 @@ const schema = new Schema({
         default: Roles.user,
         enum: Object.values(Roles)
     },
+    confirmed: {
+        type: Boolean,
+        default: false
+    },
     gender: {
         type: String,
         enum: Object.values(Genders),
@@ -71,7 +75,7 @@ const schema = new Schema({
         async comparePassword(plainPassword) {
             return await bcrypt.compare(plainPassword, this.password);
         }
-    }
+    },
 });
 
 // Pre-save hook to hash password
