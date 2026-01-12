@@ -5,7 +5,11 @@ import { decodeToken, tokenTypes } from "../../middleware/auth.middleware.js";
 import { successRes } from "../../utils/success.res.js";
 import jwt from "jsonwebtoken";
 import { Roles } from './../../DB/models/user.model.js';
-
+import { template } from "../../utils/sendEmail/generateHTML.js";
+import { customAlphabet } from 'nanoid';
+import { sendEmail } from "../../utils/sendEmail/sendEmail.js";
+import { hash } from "bcrypt";
+import { hashAnyData, compareHashedData } from "../../utils/hash.js";
 // sign up
 export const signUp = async (req, res, next) => {
     const { name, email, password, confirmPassword, age, role, gender, phone } = req.body;
@@ -18,7 +22,17 @@ export const signUp = async (req, res, next) => {
     if (isExist) {
         return res.status(400).json({ err: "this email already exist" });
     }
-    const user = await DBServices.create(userModel, { name, email, password, age, role, gender, phone });
+    const otp = customAlphabet('1234567890', 6)();
+    const hashedOtp = await hashAnyData(otp);
+    const user = await DBServices.create(userModel, { name, email, password, age, role, gender, phone, otp: hashedOtp });
+    const subject = "Account Verification";
+    const html = template({ code: otp, subject, name })
+    await sendEmail({
+        to: email,
+        subject,
+        html
+    });
+
     successRes({ res, data: user, status: 201 });
 }
 
@@ -79,6 +93,24 @@ export const refreshToken = async (req, res, next) => {
         _id: user._id,
         email: user.email,
     }, activeSignature, { expiresIn: "1H" });
-    
+
     successRes({ res, data: { newActiveToken }, status: 200 })
 };
+
+// confirmEmail
+export const confirmEmail = async (req, res, next) => {
+    const { email, otp } = req.body;
+    const user = await findOne(userModel, { email });
+    if (!user) {
+        return next(new Error("Invalid email", { cause: 400 }));
+    }
+    const isValidOtp = await compareHashedData(otp, user.otp);
+    if (!isValidOtp) {
+        return next(new Error("Invalid OTP", { cause: 400 }));
+    }
+    user.confirmed = true;
+    user.otp = undefined;
+    await user.save();
+    successRes({ res, data: "Email confirmed successfully", status: 200 });
+
+}

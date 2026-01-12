@@ -2,7 +2,7 @@ import authRouter from './src/modules/auth/auth.controller.js';
 import userRouter from './src/modules/user/user.controller.js';
 import messageRouter from './src/modules/message/message.controller.js';
 import connectDB from './src/connection.js';
-import { sendEmail } from './src/utils/sendEmail/sendEmail.js';
+import { confirmEmail } from './src/modules/auth/auth.services.js';
 
 
 const startApp = (app, express) => {
@@ -13,12 +13,7 @@ const startApp = (app, express) => {
     app.use('/auth', authRouter);
     app.use('/users', userRouter);
     app.use('/messages', messageRouter);
-    sendEmail({
-        // to: process.env.EMAIL_USER,
-        to: 'salmaibrahimhr@gmail.com',
-        subject: "test email",
-        html: "<h1> hello from saraha app </h1>"
-    });
+    app.use('/confirm-email', confirmEmail);
     app.use((err, req, res, next) => {
         res.status(err.cause || 500).json({
             errMsg: err.message,

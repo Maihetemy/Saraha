@@ -43,6 +43,9 @@ const schema = new Schema({
         type: Boolean,
         default: false
     },
+    otp: {
+        type: String,
+    },
     gender: {
         type: String,
         enum: Object.values(Genders),
