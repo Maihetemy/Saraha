@@ -18,7 +18,8 @@ const startApp = (app, express) => {
         res.status(err.cause || 500).json({
             errMsg: err.message,
             status: err.cause || 500,
-            stack: err.stack
+            // show the stack only while developing
+            stack: process.env.MODE === "DEV" ? err.stack : undefined
         })
     })
 

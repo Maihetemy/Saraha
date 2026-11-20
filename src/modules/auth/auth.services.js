@@ -1,39 +1,37 @@
-import userModel from "../../DB/models/user.model.js";
+import userModel, { Roles } from "../../DB/models/user.model.js";
 import * as DBServices from "../../DBServices.js";
-import { create, findOne } from "../../DBServices.js";
 import { decodeToken, tokenTypes } from "../../middleware/auth.middleware.js";
 import { successRes } from "../../utils/success.res.js";
 import jwt from "jsonwebtoken";
-import { Roles } from './../../DB/models/user.model.js';
-import { template } from "../../utils/sendEmail/generateHTML.js";
 import { customAlphabet } from 'nanoid';
-import { sendEmail } from "../../utils/sendEmail/sendEmail.js";
-import { hash } from "bcrypt";
 import { hashAnyData, compareHashedData } from "../../utils/hash.js";
+import { emailEmitter } from "../../utils/sendEmail/emailEvents.js";
+
 // sign up
 export const signUp = async (req, res, next) => {
     const { name, email, password, confirmPassword, age, role, gender, phone } = req.body;
 
     if (password !== confirmPassword) {
-        return res.status(400).json({ err: "Passwords do not match" });
+        return next(new Error("Passwords do not match", { cause: 400 }));
     }
 
     const isExist = await DBServices.findOne(userModel, { email });
     if (isExist) {
-        return res.status(400).json({ err: "this email already exist" });
+        return next(new Error("This email already exists", { cause: 409 }));
     }
     const otp = customAlphabet('1234567890', 6)();
     const hashedOtp = await hashAnyData(otp);
     const user = await DBServices.create(userModel, { name, email, password, age, role, gender, phone, otp: hashedOtp });
-    const subject = "Account Verification";
-    const html = template({ code: otp, subject, name })
-    await sendEmail({
-        to: email,
-        subject,
-        html
-    });
 
-    successRes({ res, data: user, status: 201 });
+    // send the email in the background so the user doesn't wait
+    emailEmitter.emit('confirmEmail', { email, userName: name, otp });
+
+    // don't send the password or the otp back to the user
+    const userData = user.toObject();
+    delete userData.password;
+    delete userData.otp;
+
+    successRes({ res, data: userData, status: 201 });
 }
 
 //login
@@ -43,14 +41,18 @@ export const login = async (req, res, next) => {
     const user = await DBServices.findOne(userModel, { email });
 
     if (!user) {
-        return next(new Error("Email not found.", { cause: 400 }));
+        return next(new Error("Invalid email or password", { cause: 400 }));
     }
     const isMatch = await user.comparePassword(password);
-    console.log(isMatch);
 
     if (!isMatch) {
-        return next(new Error("Incorrect password.", { cause: 400 }));
+        return next(new Error("Invalid email or password", { cause: 400 }));
     }
+
+    if (!user.confirmed) {
+        return next(new Error("Please confirm your email first", { cause: 403 }));
+    }
+
     let activeSignature = "";
     let refreshSignature = "";
     switch (user.role) {
@@ -70,7 +72,7 @@ export const login = async (req, res, next) => {
 
     const activeToken = jwt.sign(payload, activeSignature, { expiresIn: "1H" });
     const refreshToken = jwt.sign(payload, refreshSignature, { expiresIn: "7d" });
-    successRes({ res, data: { activeToken, refreshToken }, status: 202 });
+    successRes({ res, data: { activeToken, refreshToken }, status: 200 });
 }
 
 // refresh token
@@ -82,10 +84,10 @@ export const refreshToken = async (req, res, next) => {
     if (!user) return;
     let activeSignature = "";
     switch (user.role) {
-        case userModel.roles.ADMIN:
+        case Roles.admin:
             activeSignature = process.env.ADMIN_ACTIVE_SIGNATURE;
             break;
-        case userModel.roles.USER:
+        case Roles.user:
             activeSignature = process.env.USER_ACTIVE_SIGNATURE;
             break;
     }
@@ -100,9 +102,12 @@ export const refreshToken = async (req, res, next) => {
 // confirmEmail
 export const confirmEmail = async (req, res, next) => {
     const { email, otp } = req.body;
-    const user = await findOne(userModel, { email });
+    const user = await DBServices.findOne(userModel, { email });
     if (!user) {
         return next(new Error("Invalid email", { cause: 400 }));
+    }
+    if (user.confirmed) {
+        return next(new Error("Email is already confirmed", { cause: 400 }));
     }
     const isValidOtp = await compareHashedData(otp, user.otp);
     if (!isValidOtp) {

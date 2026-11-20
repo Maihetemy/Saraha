@@ -15,7 +15,7 @@ export async function sendEmail({ to, subject, html }) {
         });
         // Send mail with defined transport object
         const info = await transporter.sendMail({
-            from: `"SarahaApp" <${process.env.EMAIL_FROM}>`, // sender address
+            from: `"SarahaApp" <${process.env.EMAIL_USER}>`, // sender address
             to, // list of receivers
             subject, // Subject line
             html, // html body
