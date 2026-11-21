@@ -6,6 +6,6 @@ import { Roles } from "../../DB/models/user.model.js";
 const router = Router();
 
 // get user profile
-router.get("/", authMiddleware(), allowTo(Roles.admin), getUserProfile);
+router.get("/", authMiddleware(), allowTo(Roles.admin, Roles.user), getUserProfile);
 
 export default router;
