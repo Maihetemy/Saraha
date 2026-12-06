@@ -1,0 +1,280 @@
+{
+  "info": {
+    "name": "Saraha API",
+    "description": "Anonymous messaging API. Run Login first: it saves the tokens, and the other requests use them.\n\nProtected requests send `Authorization: {{role}} {{accessToken}}`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "role", "value": "user" },
+    { "key": "email", "value": "test@example.com" },
+    { "key": "password", "value": "123456" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "messageId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Sign Up",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data._id) {",
+                  "    pm.collectionVariables.set('userId', res.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Test User\",\n    \"email\": \"{{email}}\",\n    \"password\": \"{{password}}\",\n    \"confirmPassword\": \"{{password}}\",\n    \"phone\": \"01012345678\",\n    \"age\": 22,\n    \"gender\": \"female\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/signup",
+            "description": "Creates the account and sends a 6-digit OTP to the email. Saves the new user's id in {{userId}}."
+          }
+        },
+        {
+          "name": "Confirm Email",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{email}}\",\n    \"otp\": \"123456\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/confirm-email",
+            "description": "Put the OTP from the email in the body. The OTP expires after 10 minutes."
+          }
+        },
+        {
+          "name": "Resend OTP",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{email}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/resend-otp",
+            "description": "Sends a new confirmation OTP. Can be used once a minute."
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.activeToken) {",
+                  "    pm.collectionVariables.set('accessToken', res.data.activeToken);",
+                  "    pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{email}}\",\n    \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Saves the tokens in {{accessToken}} and {{refreshToken}}. The email must be confirmed first."
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.newActiveToken) {",
+                  "    pm.collectionVariables.set('accessToken', res.data.newActiveToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "{{role}} {{refreshToken}}" }],
+            "url": "{{baseUrl}}/auth/refresh-token",
+            "description": "Sends the refresh token (not the access token) and saves the new access token."
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{email}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "description": "Sends a reset code to the email. Returns the same message whether the email exists or not."
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{email}}\",\n    \"otp\": \"123456\",\n    \"password\": \"newpass123\",\n    \"confirmPassword\": \"newpass123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/reset-password",
+            "description": "Put the code from the email in the body. Logs the user out from all devices. Remember to update the {{password}} variable after this."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "{{role}} {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": "Logs out from all devices. Old access and refresh tokens stop working."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data._id) {",
+                  "    pm.collectionVariables.set('userId', res.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "{{role}} {{accessToken}}" }],
+            "url": "{{baseUrl}}/users",
+            "description": "Returns the logged in user. Also saves the id in {{userId}}."
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "{{role}} {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"New Name\",\n    \"age\": 23\n}"
+            },
+            "url": "{{baseUrl}}/users",
+            "description": "Send any of: name, age, gender, phone. Email, role and password can't be changed here."
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "{{role}} {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"oldPassword\": \"{{password}}\",\n    \"password\": \"newpass123\",\n    \"confirmPassword\": \"newpass123\"\n}"
+            },
+            "url": "{{baseUrl}}/users/password",
+            "description": "Logs out from all devices. Login again with the new password, and update the {{password}} variable."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "item": [
+        {
+          "name": "Send Anonymous Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data._id) {",
+                  "    pm.collectionVariables.set('messageId', res.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"content\": \"You are doing a great job!\"\n}"
+            },
+            "url": "{{baseUrl}}/messages/{{userId}}",
+            "description": "No token needed. Sends a message to {{userId}}. Saves the message id in {{messageId}}."
+          }
+        },
+        {
+          "name": "Get My Messages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "{{role}} {{accessToken}}" }],
+            "url": "{{baseUrl}}/messages",
+            "description": "Newest first."
+          }
+        },
+        {
+          "name": "Get One Message",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "{{role}} {{accessToken}}" }],
+            "url": "{{baseUrl}}/messages/{{messageId}}"
+          }
+        },
+        {
+          "name": "Delete Message",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "{{role}} {{accessToken}}" }],
+            "url": "{{baseUrl}}/messages/{{messageId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

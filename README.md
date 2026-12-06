@@ -1,0 +1,153 @@
+# Saraha API
+
+A REST API for an anonymous messaging app. Users sign up and share their link, and anyone can send them a message without showing who they are.
+
+Built with **Node.js, Express 5 and MongoDB**.
+
+## Features
+
+- **Authentication:** sign up, email confirmation with OTP, login with access and refresh tokens (JWT).
+- **Roles:** `user` and `admin`, each with its own token signatures.
+- **Password recovery:** forgot password and reset password with an OTP sent by email.
+- **Logout from all devices:** old tokens stop working after logout or a password change.
+- **Profile:** view profile, update profile, change password.
+- **Anonymous messages:** send a message without logging in; the receiver can list, read and delete their messages. The sender is never stored.
+- **Validation:** every request body and URL parameter is checked with Joi.
+- **Security:**
+  - Passwords and OTPs are hashed with bcrypt.
+  - OTPs expire after 10 minutes, and a new one can only be requested once a minute.
+  - Rate limiting on the whole API, with stricter limits on auth routes and on sending messages.
+  - Security headers with Helmet, and a 10KB limit on request bodies.
+  - Passwords and OTPs are never returned in responses.
+- **Emails in the background:** emails are sent with an event emitter, so the user doesn't wait for them.
+
+## Tech Stack
+
+| | |
+|---|---|
+| Runtime | Node.js |
+| Framework | Express 5 |
+| Database | MongoDB, Mongoose |
+| Auth | jsonwebtoken, bcrypt |
+| Validation | Joi |
+| Email | Nodemailer |
+| Security | Helmet, express-rate-limit |
+
+## Getting Started
+
+**Requirements:** Node.js 22 or newer, and a MongoDB database (local or MongoDB Atlas).
+
+```bash
+git clone https://github.com/Maihetemy/Saraha.git
+cd Saraha
+npm install
+```
+
+Copy `.env.example` to `.env` and fill in the values (see [Environment Variables](#environment-variables)), then run:
+
+```bash
+npm run start:dev    # restarts on file changes
+npm run start:prod
+```
+
+## Environment Variables
+
+| Variable | Description |
+|---|---|
+| `PORT` | The port the server runs on, for example `3000` |
+| `URI` | MongoDB connection string |
+| `MODE` | `DEV` shows the error stack in responses; use anything else in production |
+| `USER_ACTIVE_SIGNATURE` | Secret for signing user access tokens |
+| `USER_REFRESH_SIGNATURE` | Secret for signing user refresh tokens |
+| `ADMIN_ACTIVE_SIGNATURE` | Secret for signing admin access tokens |
+| `ADMIN_REFRESH_SIGNATURE` | Secret for signing admin refresh tokens |
+| `EMAIL_SERVICE` | Email service, for example `gmail` |
+| `EMAIL_HOST` | SMTP host, for example `smtp.gmail.com` |
+| `EMAIL_PORT` | SMTP port, for example `465` |
+| `EMAIL_SECURE` | `true` for port 465, `false` for other ports |
+| `EMAIL_USER` | The email address that sends the emails |
+| `EMAIL_PASS` | The password for that email. For Gmail, use an [App Password](https://support.google.com/accounts/answer/185833) |
+
+## Authentication
+
+Protected routes need an `Authorization` header. The first word is the user's role, not `Bearer`:
+
+```
+Authorization: user <accessToken>
+Authorization: admin <accessToken>
+```
+
+- The **access token** lasts 1 hour. The **refresh token** lasts 7 days and is used to get a new access token from `POST /auth/refresh-token`.
+- Users must confirm their email before they can log in.
+- Everyone signs up as a `user`. Admins are set by changing the `role` field in the database.
+
+## API Endpoints
+
+A ready-to-use Postman collection is included: [`Saraha.postman_collection.json`](Saraha.postman_collection.json). It saves the tokens and IDs for you after each request.
+
+### Auth — `/auth`
+
+| Method | Endpoint | Auth | Body | Description |
+|---|---|---|---|---|
+| POST | `/auth/signup` | – | `name, email, password, confirmPassword, phone`, optional `age, gender` | Create an account and send an OTP to the email |
+| POST | `/auth/confirm-email` | – | `email, otp` | Confirm the email with the OTP |
+| POST | `/auth/resend-otp` | – | `email` | Send a new confirmation OTP |
+| POST | `/auth/login` | – | `email, password` | Returns an access token and a refresh token |
+| POST | `/auth/refresh-token` | refresh token | – | Returns a new access token |
+| POST | `/auth/forgot-password` | – | `email` | Send a reset code to the email |
+| PATCH | `/auth/reset-password` | – | `email, otp, password, confirmPassword` | Set a new password using the reset code |
+| POST | `/auth/logout` | ✅ | – | Log out from all devices |
+
+### Users — `/users`
+
+| Method | Endpoint | Auth | Body | Description |
+|---|---|---|---|---|
+| GET | `/users` | ✅ | – | Get my profile |
+| PATCH | `/users` | ✅ | any of `name, age, gender, phone` | Update my profile |
+| PATCH | `/users/password` | ✅ | `oldPassword, password, confirmPassword` | Change my password (logs out from all devices) |
+
+### Messages — `/messages`
+
+| Method | Endpoint | Auth | Body | Description |
+|---|---|---|---|---|
+| POST | `/messages/:receiverId` | – | `content` | Send an anonymous message to a user |
+| GET | `/messages` | ✅ | – | Get my messages, newest first |
+| GET | `/messages/:id` | ✅ | – | Get one of my messages |
+| DELETE | `/messages/:id` | ✅ | – | Delete one of my messages |
+
+### Response Format
+
+Success:
+```json
+{ "message": "Done", "data": { }, "status": 200 }
+```
+
+Error:
+```json
+{ "errMsg": "Invalid email or password", "status": 400 }
+```
+
+### Rate Limits (per IP)
+
+| Routes | Limit |
+|---|---|
+| All routes | 200 requests every 15 minutes |
+| `/auth/*` | 20 requests every 15 minutes |
+| `POST /messages/:receiverId` | 10 messages every 10 minutes |
+
+## Project Structure
+
+```
+├── index.js                  # entry point
+├── bootstrap.js              # middlewares, routes and error handling
+└── src
+    ├── connection.js         # MongoDB connection
+    ├── DBServices.js         # reusable database functions
+    ├── DB/models             # Mongoose models (user, message)
+    ├── middleware            # auth, validation, rate limiting
+    ├── modules               # one folder per feature
+    │   ├── auth              #   *.controller.js -> routes
+    │   ├── user              #   *.services.js   -> logic
+    │   └── message           #   *.validation.js -> Joi schemas
+    └── utils                 # hashing, emails, response helper
+```
