@@ -7,13 +7,13 @@ import { customAlphabet } from 'nanoid';
 import { hashAnyData, compareHashedData } from "../../utils/hash.js";
 import { emailEmitter } from "../../utils/sendEmail/emailEvents.js";
 
+const OTP_EXPIRE_MINUTES = 10;
+const RESEND_WAIT_MINUTES = 1;
+
 // sign up
 export const signUp = async (req, res, next) => {
-    const { name, email, password, confirmPassword, age, role, gender, phone } = req.body;
-
-    if (password !== confirmPassword) {
-        return next(new Error("Passwords do not match", { cause: 400 }));
-    }
+    // we don't take "role" from the body, so no one can sign up as admin
+    const { name, email, password, age, gender, phone } = req.body;
 
     const isExist = await DBServices.findOne(userModel, { email });
     if (isExist) {
@@ -21,17 +21,13 @@ export const signUp = async (req, res, next) => {
     }
     const otp = customAlphabet('1234567890', 6)();
     const hashedOtp = await hashAnyData(otp);
-    const user = await DBServices.create(userModel, { name, email, password, age, role, gender, phone, otp: hashedOtp });
+    const user = await DBServices.create(userModel, { name, email, password, age, gender, phone, otp: hashedOtp, otpCreatedAt: Date.now() });
 
     // send the email in the background so the user doesn't wait
     emailEmitter.emit('confirmEmail', { email, userName: name, otp });
 
-    // don't send the password or the otp back to the user
-    const userData = user.toObject();
-    delete userData.password;
-    delete userData.otp;
-
-    successRes({ res, data: userData, status: 201 });
+    // password and otp are removed automatically (see toJSON in user.model.js)
+    successRes({ res, data: user, status: 201 });
 }
 
 //login
@@ -109,13 +105,119 @@ export const confirmEmail = async (req, res, next) => {
     if (user.confirmed) {
         return next(new Error("Email is already confirmed", { cause: 400 }));
     }
+    // the otp is valid for 10 minutes only
+    const minutesPassed = (Date.now() - user.otpCreatedAt) / (1000 * 60);
+    if (!user.otp || !user.otpCreatedAt || minutesPassed > OTP_EXPIRE_MINUTES) {
+        return next(new Error("OTP expired, please request a new one", { cause: 400 }));
+    }
+
     const isValidOtp = await compareHashedData(otp, user.otp);
     if (!isValidOtp) {
         return next(new Error("Invalid OTP", { cause: 400 }));
     }
     user.confirmed = true;
     user.otp = undefined;
+    user.otpCreatedAt = undefined;
     await user.save();
     successRes({ res, data: "Email confirmed successfully", status: 200 });
 
+}
+
+// resend otp
+export const resendOtp = async (req, res, next) => {
+    const { email } = req.body;
+    const user = await DBServices.findOne(userModel, { email });
+    if (!user) {
+        return next(new Error("Email not found", { cause: 404 }));
+    }
+    if (user.confirmed) {
+        return next(new Error("Email is already confirmed", { cause: 400 }));
+    }
+
+    // don't let the user ask for a new otp more than once every minute
+    if (user.otpCreatedAt) {
+        const minutesPassed = (Date.now() - user.otpCreatedAt) / (1000 * 60);
+        if (minutesPassed < RESEND_WAIT_MINUTES) {
+            return next(new Error("Please wait a minute before asking for a new OTP", { cause: 429 }));
+        }
+    }
+
+    const otp = customAlphabet('1234567890', 6)();
+    user.otp = await hashAnyData(otp);
+    user.otpCreatedAt = Date.now();
+    await user.save();
+
+    emailEmitter.emit('confirmEmail', { email, userName: user.name, otp });
+
+    successRes({ res, message: "A new OTP was sent to your email", status: 200 });
+}
+
+// forgot password (step 1): send an otp to the email
+export const forgotPassword = async (req, res, next) => {
+    const { email } = req.body;
+    const user = await DBServices.findOne(userModel, { email });
+
+    // we send the same message if the email exists or not,
+    // so no one can use this route to find out which emails are registered
+    const message = "If this email exists, a reset code was sent to it";
+
+    if (!user || !user.confirmed) {
+        return successRes({ res, message, status: 200 });
+    }
+
+    // same wait time as resend otp
+    if (user.otpCreatedAt) {
+        const minutesPassed = (Date.now() - user.otpCreatedAt) / (1000 * 60);
+        if (minutesPassed < RESEND_WAIT_MINUTES) {
+            return next(new Error("Please wait a minute before asking for a new code", { cause: 429 }));
+        }
+    }
+
+    const otp = customAlphabet('1234567890', 6)();
+    user.otp = await hashAnyData(otp);
+    user.otpCreatedAt = Date.now();
+    await user.save();
+
+    emailEmitter.emit('forgotPassword', { email, userName: user.name, otp });
+
+    successRes({ res, message, status: 200 });
+}
+
+// reset password (step 2): check the otp and save the new password
+export const resetPassword = async (req, res, next) => {
+    const { email, otp, password } = req.body;
+    const user = await DBServices.findOne(userModel, { email });
+
+    if (!user || !user.otp || !user.otpCreatedAt) {
+        return next(new Error("Invalid email or code", { cause: 400 }));
+    }
+
+    const minutesPassed = (Date.now() - user.otpCreatedAt) / (1000 * 60);
+    if (minutesPassed > OTP_EXPIRE_MINUTES) {
+        return next(new Error("Code expired, please request a new one", { cause: 400 }));
+    }
+
+    const isValidOtp = await compareHashedData(otp, user.otp);
+    if (!isValidOtp) {
+        return next(new Error("Invalid email or code", { cause: 400 }));
+    }
+
+    // the pre save hook in user.model.js will hash the new password
+    user.password = password;
+    user.otp = undefined;
+    user.otpCreatedAt = undefined;
+    // log the user out from all devices after changing the password
+    user.changeCredentialsTime = Date.now();
+    await user.save();
+
+    successRes({ res, message: "Password changed successfully, you can login now", status: 200 });
+}
+
+// logout from all devices
+export const logout = async (req, res, next) => {
+    // req.user comes from authMiddleware
+    req.user.changeCredentialsTime = Date.now();
+    await req.user.save();
+
+    successRes({ res, message: "Logged out successfully", status: 200 });
 }

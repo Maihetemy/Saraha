@@ -46,6 +46,15 @@ const schema = new Schema({
     otp: {
         type: String,
     },
+    // when the last otp was sent, used for the otp expiry and the resend wait time
+    otpCreatedAt: {
+        type: Date,
+    },
+    // when the user logged out or changed the password,
+    // any token created before this time is not valid anymore
+    changeCredentialsTime: {
+        type: Date,
+    },
     gender: {
         type: String,
         enum: Object.values(Genders),
@@ -60,7 +69,16 @@ const schema = new Schema({
     toJSON:
     {
         getters: true,
-        virtuals: true
+        virtuals: true,
+        // runs every time a user is sent in a response (res.json),
+        // so we never send these fields to the frontend by mistake
+        transform(doc, ret) {
+            delete ret.password;
+            delete ret.otp;
+            delete ret.otpCreatedAt;
+            delete ret.changeCredentialsTime;
+            return ret;
+        }
     },
     toObject: {
         getters: true,

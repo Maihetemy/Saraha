@@ -1,22 +1,14 @@
-import mongoose from "mongoose";
 import messageModel from "../../DB/models/message.model.js";
 import userModel from "../../DB/models/user.model.js";
 import * as DBServices from "../../DBServices.js";
 import { successRes } from "../../utils/success.res.js";
 
+// note: the ids and the content are already checked in message.validation.js
+
 // send anonymous message (no login needed)
 export const sendMessage = async (req, res, next) => {
     const { receiverId } = req.params;
     const { content } = req.body;
-
-    // check the id format first, otherwise mongoose throws a CastError
-    if (!mongoose.isValidObjectId(receiverId)) {
-        return next(new Error("Invalid user id", { cause: 400 }));
-    }
-
-    if (!content || content.trim().length < 2) {
-        return next(new Error("Message must be at least 2 characters", { cause: 400 }));
-    }
 
     const receiver = await DBServices.findById(userModel, receiverId);
     if (!receiver || !receiver.confirmed) {
@@ -40,10 +32,6 @@ export const getMyMessages = async (req, res, next) => {
 export const getMessage = async (req, res, next) => {
     const { id } = req.params;
 
-    if (!mongoose.isValidObjectId(id)) {
-        return next(new Error("Invalid message id", { cause: 400 }));
-    }
-
     // search by id AND receiverId so no one can read someone else's message
     const message = await DBServices.findOne(messageModel, { _id: id, receiverId: req.user._id });
     if (!message) {
@@ -56,10 +44,6 @@ export const getMessage = async (req, res, next) => {
 // delete one of my messages
 export const deleteMessage = async (req, res, next) => {
     const { id } = req.params;
-
-    if (!mongoose.isValidObjectId(id)) {
-        return next(new Error("Invalid message id", { cause: 400 }));
-    }
 
     const message = await DBServices.findOneAndDelete(messageModel, { _id: id, receiverId: req.user._id });
     if (!message) {

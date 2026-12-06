@@ -15,18 +15,16 @@ export const decodeToken = async ({ authorization, tokenType = tokenTypes.access
     try {
 
         if (!authorization) {
-            return next(new Error('Please send token!', { cause: 404 }));
+            return next(new Error('Please send token!', { cause: 401 }));
         }
-        console.log(authorization);
 
         // if (!authorization.startsWith(process.env.BEARER_KEY + ' ')) {
         // return next(new Error('Invalid bearer key!', { cause: 404 }));
         // }
         const [bearer, token] = authorization.split(' ');
-        console.log(bearer, token);
 
         if (!bearer || !token) {
-            return next(new Error('Invalid authorization header format!', { cause: 404 }));
+            return next(new Error('Invalid authorization header format!', { cause: 401 }));
         }
         let activeSignature = "";
         let refreshSignature = "";
@@ -40,7 +38,7 @@ export const decodeToken = async ({ authorization, tokenType = tokenTypes.access
                 refreshSignature = process.env.USER_REFRESH_SIGNATURE;
                 break;
             default:
-                return next(new Error('Invalid bearer key!', { cause: 404 }));
+                return next(new Error('Invalid bearer key!', { cause: 401 }));
         }
         // let signature = "";
         // switch (tokenType) {
@@ -61,9 +59,20 @@ export const decodeToken = async ({ authorization, tokenType = tokenTypes.access
             next(new Error("User not found", { cause: 404 }));
             return null;
         }
+
+        // payload.iat = the time the token was created (in seconds)
+        // if the token was created before the last logout / password change, refuse it
+        if (user.changeCredentialsTime) {
+            const changeTimeInSeconds = Math.floor(new Date(user.changeCredentialsTime).getTime() / 1000);
+            if (payload.iat < changeTimeInSeconds) {
+                next(new Error("Session expired, please login again", { cause: 401 }));
+                return null;
+            }
+        }
         return user;
     } catch (error) {
-        return next(new Error(error.message, { cause: 400 }));
+        // wrong or expired token
+        return next(new Error(error.message, { cause: 401 }));
     }
 
 

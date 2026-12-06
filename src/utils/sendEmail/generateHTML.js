@@ -1,9 +1,9 @@
-export const template = ({ code, subject, name }) => `<!DOCTYPE html>
+export const template = ({ code, subject, name, title = "Signup Successful 🎉", text = "Thank you for signing up!" }) => `<!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8" />
-    <title>Signup Successful</title>
+    <title>${subject}</title>
     <style>
         body {
             font-family: Arial, Helvetica, sans-serif;
@@ -56,8 +56,8 @@ export const template = ({ code, subject, name }) => `<!DOCTYPE html>
 <body>
 
     <div class="container">
-        <h1>Signup Successful 🎉</h1>
-        <p>Thank you for signing up!</p>
+        <h1>${title}</h1>
+        <p>${text}</p>
 
         <div class="info">
             <p><span class="label">Name: ${name}</span></p>
