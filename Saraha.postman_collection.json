@@ -186,6 +186,14 @@
           }
         },
         {
+          "name": "Get Public User",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "description": "No token needed. Returns only the user's id and name."
+          }
+        },
+        {
           "name": "Update Profile",
           "request": {
             "method": "PATCH",

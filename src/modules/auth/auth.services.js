@@ -68,7 +68,8 @@ export const login = async (req, res, next) => {
 
     const activeToken = jwt.sign(payload, activeSignature, { expiresIn: "1H" });
     const refreshToken = jwt.sign(payload, refreshSignature, { expiresIn: "7d" });
-    successRes({ res, data: { activeToken, refreshToken }, status: 200 });
+    // the frontend needs the role to build the header: "user <token>" or "admin <token>"
+    successRes({ res, data: { activeToken, refreshToken, role: user.role }, status: 200 });
 }
 
 // refresh token

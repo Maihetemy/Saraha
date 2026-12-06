@@ -9,6 +9,16 @@ export const getUserProfile = async (req, res, next) => {
     successRes({ res, data: req.user, status: 200 });
 }
 
+// public: get only the name of a user (for the send message page)
+export const getPublicUser = async (req, res, next) => {
+    const user = await DBServices.findById(userModel, req.params.id);
+    if (!user || !user.confirmed) {
+        return next(new Error("User not found", { cause: 404 }));
+    }
+    // only send the name, nothing else about the user
+    successRes({ res, data: { _id: user._id, name: user.name }, status: 200 });
+}
+
 // update profile (name, age, gender, phone)
 export const updateProfile = async (req, res, next) => {
     // req.body is already checked in user.validation.js,

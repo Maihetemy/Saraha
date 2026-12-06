@@ -3,11 +3,21 @@ import userRouter from './src/modules/user/user.controller.js';
 import messageRouter from './src/modules/message/message.controller.js';
 import connectDB from './src/connection.js';
 import helmet from 'helmet';
+import cors from 'cors';
 import { generalLimiter, authLimiter } from './src/middleware/rateLimit.middleware.js';
 
 
 const startApp = (app, express) => {
-    const port = process.env.PORT;
+    const port = process.env.PORT || 3000;
+
+    // on Render the app runs behind a proxy, so we trust it to get the real user IP.
+    // without this, rate limiting would see all users as the same IP
+    app.set("trust proxy", 1);
+
+    // allow the React app to call the API.
+    // CLIENT_URL can have more than one link, separated by commas
+    const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173").split(",");
+    app.use(cors({ origin: allowedOrigins }));
 
     // security headers
     app.use(helmet());
@@ -16,6 +26,11 @@ const startApp = (app, express) => {
     // refuse very big request bodies
     app.use(express.json({ limit: "10kb" }));
     connectDB()
+
+    // home route, to check that the server is running
+    app.get('/', (req, res) => {
+        res.json({ message: "Saraha API is running", docs: "https://github.com/Maihetemy/Saraha" });
+    });
 
     app.use('/auth', authLimiter, authRouter);
     app.use('/users', userRouter);

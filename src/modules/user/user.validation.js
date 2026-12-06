@@ -12,6 +12,12 @@ export const updateProfileSchema = {
     }).min(1).messages({ "object.min": "Send at least one field to update" }),
 };
 
+export const userIdSchema = {
+    params: Joi.object({
+        id: generalFields.id.required(),
+    }),
+};
+
 export const changePasswordSchema = {
     body: Joi.object({
         oldPassword: Joi.string().required(),

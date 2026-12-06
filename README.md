@@ -2,7 +2,7 @@
 
 A REST API for an anonymous messaging app. Users sign up and share their link, and anyone can send them a message without showing who they are.
 
-Built with **Node.js, Express 5 and MongoDB**.
+Built with **Node.js, Express 5 and MongoDB**, with a simple **React** frontend in [`client/`](client).
 
 ## Features
 
@@ -50,6 +50,20 @@ npm run start:dev    # restarts on file changes
 npm run start:prod
 ```
 
+### Frontend
+
+In a second terminal:
+
+```bash
+cd client
+npm install
+npm run dev          # opens on http://localhost:5173
+```
+
+The frontend reads the API link from `VITE_API_URL` (see `client/.env.example`). It uses `http://localhost:3000` by default.
+
+Pages: sign up, confirm email, login, forgot / reset password, my messages (with a share link), profile, and the public page `/u/:userId` where anyone can send a message.
+
 ## Environment Variables
 
 | Variable | Description |
@@ -57,6 +71,7 @@ npm run start:prod
 | `PORT` | The port the server runs on, for example `3000` |
 | `URI` | MongoDB connection string |
 | `MODE` | `DEV` shows the error stack in responses; use anything else in production |
+| `CLIENT_URL` | Links of the frontend allowed to call the API (CORS), separated by commas. Default: `http://localhost:5173` |
 | `USER_ACTIVE_SIGNATURE` | Secret for signing user access tokens |
 | `USER_REFRESH_SIGNATURE` | Secret for signing user refresh tokens |
 | `ADMIN_ACTIVE_SIGNATURE` | Secret for signing admin access tokens |
@@ -67,6 +82,7 @@ npm run start:prod
 | `EMAIL_SECURE` | `true` for port 465, `false` for other ports |
 | `EMAIL_USER` | The email address that sends the emails |
 | `EMAIL_PASS` | The password for that email. For Gmail, use an [App Password](https://support.google.com/accounts/answer/185833) |
+| `BREVO_API_KEY` | Optional. If set, emails are sent with the [Brevo](https://www.brevo.com) API over HTTPS instead of SMTP. Needed on hosts that block SMTP, like Render's free plan. `EMAIL_USER` must be a verified sender in Brevo |
 
 ## Authentication
 
@@ -103,6 +119,7 @@ A ready-to-use Postman collection is included: [`Saraha.postman_collection.json`
 | Method | Endpoint | Auth | Body | Description |
 |---|---|---|---|---|
 | GET | `/users` | ✅ | – | Get my profile |
+| GET | `/users/:id` | – | – | Get a user's name only (for the public send message page) |
 | PATCH | `/users` | ✅ | any of `name, age, gender, phone` | Update my profile |
 | PATCH | `/users/password` | ✅ | `oldPassword, password, confirmPassword` | Change my password (logs out from all devices) |
 
@@ -138,6 +155,7 @@ Error:
 ## Project Structure
 
 ```
+├── client                    # React frontend (Vite)
 ├── index.js                  # entry point
 ├── bootstrap.js              # middlewares, routes and error handling
 └── src
