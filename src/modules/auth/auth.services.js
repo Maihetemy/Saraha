@@ -5,7 +5,7 @@ import { successRes } from "../../utils/success.res.js";
 import jwt from "jsonwebtoken";
 import { customAlphabet } from 'nanoid';
 import { hashAnyData, compareHashedData } from "../../utils/hash.js";
-import { emailEmitter } from "../../utils/sendEmail/emailEvents.js";
+import { sendConfirmEmail, sendResetPasswordEmail } from "../../utils/sendEmail/emails.js";
 
 const OTP_EXPIRE_MINUTES = 10;
 const RESEND_WAIT_MINUTES = 1;
@@ -23,11 +23,15 @@ export const signUp = async (req, res, next) => {
     const hashedOtp = await hashAnyData(otp);
     const user = await DBServices.create(userModel, { name, email, password, age, gender, phone, otp: hashedOtp, otpCreatedAt: Date.now() });
 
-    // send the email in the background so the user doesn't wait
-    emailEmitter.emit('confirmEmail', { email, userName: name, otp });
+    const emailSent = await sendConfirmEmail({ email, userName: name, otp });
+
+    // the account is created even if the email failed, the user can ask for a new code later
+    const message = emailSent
+        ? "Account created, check your email for the code"
+        : "Account created, but we couldn't send the email. Ask for a new code in a minute";
 
     // password and otp are removed automatically (see toJSON in user.model.js)
-    successRes({ res, data: user, status: 201 });
+    successRes({ res, message, data: user, status: 201 });
 }
 
 //login
@@ -144,11 +148,16 @@ export const resendOtp = async (req, res, next) => {
     }
 
     const otp = customAlphabet('1234567890', 6)();
+
+    // send the email first, and only save the new otp if it was sent
+    const emailSent = await sendConfirmEmail({ email, userName: user.name, otp });
+    if (!emailSent) {
+        return next(new Error("We couldn't send the email, please try again", { cause: 500 }));
+    }
+
     user.otp = await hashAnyData(otp);
     user.otpCreatedAt = Date.now();
     await user.save();
-
-    emailEmitter.emit('confirmEmail', { email, userName: user.name, otp });
 
     successRes({ res, message: "A new OTP was sent to your email", status: 200 });
 }
@@ -175,11 +184,16 @@ export const forgotPassword = async (req, res, next) => {
     }
 
     const otp = customAlphabet('1234567890', 6)();
+
+    // send the email first, and only save the new otp if it was sent
+    const emailSent = await sendResetPasswordEmail({ email, userName: user.name, otp });
+    if (!emailSent) {
+        return next(new Error("We couldn't send the email, please try again", { cause: 500 }));
+    }
+
     user.otp = await hashAnyData(otp);
     user.otpCreatedAt = Date.now();
     await user.save();
-
-    emailEmitter.emit('forgotPassword', { email, userName: user.name, otp });
 
     successRes({ res, message, status: 200 });
 }

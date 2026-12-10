@@ -8,9 +8,7 @@ import { generalLimiter, authLimiter } from './src/middleware/rateLimit.middlewa
 
 
 const startApp = (app, express) => {
-    const port = process.env.PORT || 3000;
-
-    // on Render the app runs behind a proxy, so we trust it to get the real user IP.
+    // on Vercel / Render the app runs behind a proxy, so we trust it to get the real user IP.
     // without this, rate limiting would see all users as the same IP
     app.set("trust proxy", 1);
 
@@ -52,10 +50,7 @@ const startApp = (app, express) => {
         })
     })
 
-    app.listen(port, () => {
-        console.log(`Server started on => http://localhost:${port}`);
-
-    })
+    // app.listen is in index.js
 }
 
 

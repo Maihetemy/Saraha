@@ -19,7 +19,8 @@ Built with **Node.js, Express 5 and MongoDB**, with a simple **React** frontend 
   - Rate limiting on the whole API, with stricter limits on auth routes and on sending messages.
   - Security headers with Helmet, and a 10KB limit on request bodies.
   - Passwords and OTPs are never returned in responses.
-- **Emails in the background:** emails are sent with an event emitter, so the user doesn't wait for them.
+- **Emails:** sent with Gmail SMTP, or with the Brevo HTTP API on hosts that block SMTP. If an email fails, the user is told and can ask for a new code.
+- **Serverless ready:** runs on Vercel as a single function, and as a normal server on any other host.
 
 ## Tech Stack
 
@@ -63,6 +64,17 @@ npm run dev          # opens on http://localhost:5173
 The frontend reads the API link from `VITE_API_URL` (see `client/.env.example`). It uses `http://localhost:3000` by default.
 
 Pages: sign up, confirm email, login, forgot / reset password, my messages (with a share link), profile, and the public page `/u/:userId` where anyone can send a message.
+
+## Deployment (Vercel)
+
+The backend and the frontend are deployed as **two Vercel projects** from this same repo:
+
+| Project | Root Directory | Environment variables |
+|---|---|---|
+| Backend | `./` (repo root) | everything in `.env.example`, with `MODE=PROD` and `CLIENT_URL` = the frontend link |
+| Frontend | `client` | `VITE_API_URL` = the backend link |
+
+Vercel detects Express and Vite by itself, so no build settings are needed. `client/vercel.json` sends every page to `index.html`, so links like `/u/:userId` work when opened directly.
 
 ## Environment Variables
 
