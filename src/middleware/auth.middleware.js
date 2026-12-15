@@ -60,11 +60,12 @@ export const decodeToken = async ({ authorization, tokenType = tokenTypes.access
             return null;
         }
 
-        // payload.iat = the time the token was created (in seconds)
-        // if the token was created before the last logout / password change, refuse it
+        // payload.iat = the time the token was created (in seconds, not milliseconds)
+        // if the token was created before the last logout / password change, refuse it.
+        // we use <= so a token created in the same second as the logout is refused too
         if (user.changeCredentialsTime) {
             const changeTimeInSeconds = Math.floor(new Date(user.changeCredentialsTime).getTime() / 1000);
-            if (payload.iat < changeTimeInSeconds) {
+            if (payload.iat <= changeTimeInSeconds) {
                 next(new Error("Session expired, please login again", { cause: 401 }));
                 return null;
             }

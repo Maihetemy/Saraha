@@ -10,6 +10,8 @@ const createLimiter = ({ minutes, limit, message }) => {
         handler: (req, res, next) => {
             next(new Error(message, { cause: 429 }));
         },
+        // the tests send a lot of requests very fast, so we turn the limits off while testing
+        skip: () => process.env.NODE_ENV === "test",
     });
 };
 

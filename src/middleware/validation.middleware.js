@@ -20,11 +20,15 @@ export const validation = (schema) => {
 
         for (const key of ["body", "params", "query"]) {
             if (schema[key]) {
-                const { error } = schema[key].validate(req[key] || {}, { abortEarly: false });
+                const { error, value } = schema[key].validate(req[key] || {}, { abortEarly: false });
                 if (error) {
                     for (const detail of error.details) {
                         errors.push(detail.message);
                     }
+                } else if (key === "body") {
+                    // use the cleaned data from Joi: emails in lowercase, no extra spaces, "22" becomes 22.
+                    // (only for body, because express doesn't let us replace req.query)
+                    req.body = value;
                 }
             }
         }

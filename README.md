@@ -20,6 +20,7 @@ Built with **Node.js, Express 5 and MongoDB**, with a simple **React** frontend 
   - Security headers with Helmet, and a 10KB limit on request bodies.
   - Passwords and OTPs are never returned in responses.
 - **Emails:** sent with Gmail SMTP, or with the Brevo HTTP API on hosts that block SMTP. If an email fails, the user is told and can ask for a new code.
+- **Tested:** 44 integration tests with Vitest and Supertest, running against a real in-memory MongoDB.
 - **Serverless ready:** runs on Vercel as a single function, and as a normal server on any other host.
 
 ## Tech Stack
@@ -64,6 +65,19 @@ npm run dev          # opens on http://localhost:5173
 The frontend reads the API link from `VITE_API_URL` (see `client/.env.example`). It uses `http://localhost:3000` by default.
 
 Pages: sign up, confirm email, login, forgot / reset password, my messages (with a share link), profile, and the public page `/u/:userId` where anyone can send a message.
+
+## Testing
+
+```bash
+npm test             # run all tests once
+npm run test:watch   # run again on every change
+```
+
+The tests send real HTTP requests to the app with **Supertest**, and use **mongodb-memory-server** to start a real MongoDB in memory, so they never touch your database. Emails are replaced with a fake that saves the OTP codes, so the tests can use them. No `.env` file is needed.
+
+They cover sign up, email confirmation, OTP expiry and wait time, login, refresh tokens, logout, forgot / reset password, profile updates, and anonymous messages, including the security rules: no signing up as admin, no reading other users' messages, and old tokens stop working after logout.
+
+> The first run downloads MongoDB (about 100 MB), so it takes a few minutes.
 
 ## Deployment (Vercel)
 
@@ -168,6 +182,7 @@ Error:
 
 ```
 ├── client                    # React frontend (Vite)
+├── tests                     # Vitest + Supertest tests
 ├── index.js                  # entry point
 ├── bootstrap.js              # middlewares, routes and error handling
 └── src
