@@ -1,7 +1,7 @@
 import authRouter from './src/modules/auth/auth.controller.js';
 import userRouter from './src/modules/user/user.controller.js';
 import messageRouter from './src/modules/message/message.controller.js';
-import connectDB, { getDBStatus } from './src/connection.js';
+import connectDB, { getDBStatus, requireDB } from './src/connection.js';
 import helmet from 'helmet';
 import cors from 'cors';
 import { generalLimiter, authLimiter } from './src/middleware/rateLimit.middleware.js';
@@ -23,12 +23,18 @@ const startApp = (app, express) => {
     app.use(generalLimiter);
     // refuse very big request bodies
     app.use(express.json({ limit: "10kb" }));
+
+    // start connecting as soon as the server starts (requireDB will retry if this fails)
     connectDB()
 
-    // home route, to check that the server is running
-    app.get('/', (req, res) => {
+    // home route, to check that the server and the database are working
+    app.get('/', async (req, res) => {
+        await connectDB();
         res.json({ message: "Saraha API is running", docs: "https://github.com/Maihetemy/Saraha", ...getDBStatus() });
     });
+
+    // all the routes below need the database
+    app.use(requireDB);
 
     app.use('/auth', authLimiter, authRouter);
     app.use('/users', userRouter);
