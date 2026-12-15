@@ -1,2 +1,4 @@
 node_modules
 .env
+# any file that ends with .env (it may have passwords), but keep .env.example
+*.env

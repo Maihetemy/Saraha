@@ -77,9 +77,9 @@ export async function api(path, { method = "GET", body, auth = false } = {}) {
       }
     }
   } catch (error) {
-    // fetch fails when the server is off (on Render free plan it sleeps after 15 minutes)
+    // fetch fails when the server is off, the internet is down, or CORS blocks the request
     if (error instanceof TypeError) {
-      throw new Error("Can't reach the server. If it was sleeping, wait a minute and try again.");
+      throw new Error("Can't reach the server. Check your internet and try again.");
     }
     throw error;
   }
