@@ -1,10 +1,37 @@
-# Saraha API
+# Saraha
 
 [![Tests](https://github.com/Maihetemy/Saraha/actions/workflows/tests.yml/badge.svg)](https://github.com/Maihetemy/Saraha/actions/workflows/tests.yml)
 
-A REST API for an anonymous messaging app. Users sign up and share their link, and anyone can send them a message without showing who they are.
+An anonymous messaging app. Users sign up and share their link, and anyone can send them a message without showing who they are.
 
-Built with **Node.js, Express 5 and MongoDB**, with a simple **React** frontend in [`client/`](client).
+A **REST API built with Node.js, Express 5 and MongoDB**, with a **React** frontend in [`client/`](client).
+
+## Live Demo
+
+| | |
+|---|---|
+| **App** | **[saraha-zguk.vercel.app](https://saraha-zguk.vercel.app)** |
+| **API** | [saraha-sand.vercel.app](https://saraha-sand.vercel.app) |
+
+**Try it:** sign up with your email, confirm it with the 6-digit code (check your spam folder), copy your share link from the Messages page, open it in a private window, and send yourself a message.
+
+## Screenshots
+
+| Your messages and share link | The public page anyone can send from |
+|---|---|
+| ![Messages page](docs/screenshots/messages.png) | ![Send message page](docs/screenshots/send-message.png) |
+
+| Login | Profile |
+|---|---|
+| ![Login page](docs/screenshots/login.png) | ![Profile page](docs/screenshots/profile.png) |
+
+## Technical Highlights
+
+- **Logout that really logs out:** JWTs can't be deleted, so each user stores the time of their last logout or password change, and any token created before that time is refused — including the refresh token.
+- **No user enumeration:** login gives the same error for a wrong email and a wrong password, and "forgot password" gives the same answer whether the email exists or not.
+- **OTP rules:** codes are hashed like passwords, expire after 10 minutes, can't be reused, and a new one can only be requested once a minute.
+- **Tests that found real bugs:** the test suite caught emails with capital letters breaking login, and tokens from the same second as a logout still working.
+- **Serverless fixes:** on Vercel the server can stop at any moment, so emails are awaited before responding, and the database reconnects on the next request if the connection was lost.
 
 ## Features
 
@@ -29,13 +56,15 @@ Built with **Node.js, Express 5 and MongoDB**, with a simple **React** frontend 
 
 | | |
 |---|---|
-| Runtime | Node.js |
-| Framework | Express 5 |
+| Backend | Node.js, Express 5 |
 | Database | MongoDB, Mongoose |
 | Auth | jsonwebtoken, bcrypt |
 | Validation | Joi |
 | Email | Nodemailer |
-| Security | Helmet, express-rate-limit |
+| Security | Helmet, express-rate-limit, CORS |
+| Frontend | React, React Router, Vite |
+| Testing | Vitest, Supertest, mongodb-memory-server |
+| CI / Hosting | GitHub Actions, Vercel, MongoDB Atlas |
 
 ## Getting Started
 
