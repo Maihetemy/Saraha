@@ -1,0 +1,68 @@
+# runs on GitHub's servers every time we push to main or open a pull request
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # job 1: run the backend tests
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+
+    env:
+      # save the MongoDB that the tests download in a folder we can cache (see "Cache MongoDB" below)
+      MONGOMS_DOWNLOAD_DIR: /home/runner/.cache/mongodb-binaries
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # the tests download MongoDB (about 100 MB) the first time.
+      # keeping it between runs makes the next runs much faster
+      - name: Cache MongoDB
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/mongodb-binaries
+          key: mongodb-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+  # job 2: make sure the React app still builds
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build
+        run: npm run build

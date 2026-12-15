@@ -1,5 +1,7 @@
 # Saraha API
 
+[![Tests](https://github.com/Maihetemy/Saraha/actions/workflows/tests.yml/badge.svg)](https://github.com/Maihetemy/Saraha/actions/workflows/tests.yml)
+
 A REST API for an anonymous messaging app. Users sign up and share their link, and anyone can send them a message without showing who they are.
 
 Built with **Node.js, Express 5 and MongoDB**, with a simple **React** frontend in [`client/`](client).
@@ -78,6 +80,8 @@ The tests send real HTTP requests to the app with **Supertest**, and use **mongo
 They cover sign up, email confirmation, OTP expiry and wait time, login, refresh tokens, logout, forgot / reset password, profile updates, and anonymous messages, including the security rules: no signing up as admin, no reading other users' messages, and old tokens stop working after logout.
 
 > The first run downloads MongoDB (about 100 MB), so it takes a few minutes.
+
+The tests also run on **GitHub Actions** on every push and pull request, together with a build of the frontend (see [`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 
 ## Deployment (Vercel)
 
